@@ -577,6 +577,18 @@
         ? 'http://localhost:3000/api' 
         : RAILWAY_URL;
 
+    async function fetchAPI(endpoint, options = {}) {
+        try {
+            return await fetch(`${API_URL}${endpoint}`, options);
+        } catch (err) {
+            if (API_URL !== RAILWAY_URL) {
+                console.warn('Servidor local no responde, reintentando con Railway en la nube...');
+                return await fetch(`${RAILWAY_URL}${endpoint}`, options);
+            }
+            throw err;
+        }
+    }
+
     // State management
     const state = {
         token: localStorage.getItem('agrolog_token') || null,
@@ -647,7 +659,7 @@
         }
 
         try {
-            const res = await fetch(`${API_URL}/auth/login`, {
+            const res = await fetchAPI('/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password })
@@ -678,7 +690,7 @@
 
     async function cargarPresentaciones() {
         try {
-            const res = await fetch(`${API_URL}/presentaciones`, { headers: headersAuth() });
+            const res = await fetchAPI('/presentaciones', { headers: headersAuth() });
             if (res.status === 401) return logout();
             const data = await res.json();
             state.presentaciones = data;
@@ -726,7 +738,7 @@
 
     async function cargarLotesRecientes() {
         try {
-            const res = await fetch(`${API_URL}/registros/lotes-recientes`, { headers: headersAuth() });
+            const res = await fetchAPI('/registros/lotes-recientes', { headers: headersAuth() });
             if (!res.ok) return;
             const lotes = await res.json();
             const container = document.getElementById('lotes-recientes');
@@ -758,7 +770,7 @@
 
         try {
             // Cargar datos del día (entrada/desperdicio)
-            const resDia = await fetch(`${API_URL}/dia?fecha=${fechaStr}`, { headers: headersAuth() });
+            const resDia = await fetchAPI(`/dia?fecha=${fechaStr}`, { headers: headersAuth() });
             if (resDia.status === 401) return logout();
             const diaData = await resDia.json();
 
@@ -774,7 +786,7 @@
             document.getElementById('input-desperdicio').disabled = !esAdmin;
 
             // Cargar registros
-            const resReg = await fetch(`${API_URL}/registros?fecha=${fechaStr}`, { headers: headersAuth() });
+            const resReg = await fetchAPI(`/registros?fecha=${fechaStr}`, { headers: headersAuth() });
             const regData = await resReg.json();
 
             state.records = regData;
@@ -793,7 +805,7 @@
         state.desperdicio = parseFloat(document.getElementById('input-desperdicio').value) || 0;
 
         try {
-            await fetch(`${API_URL}/dia`, {
+            await fetchAPI('/dia', {
                 method: 'PUT',
                 headers: headersAuth(),
                 body: JSON.stringify({
@@ -953,7 +965,7 @@
         }
 
         try {
-            const res = await fetch(`${API_URL}/registros`, {
+            const res = await fetchAPI('/registros', {
                 method: 'POST',
                 headers: headersAuth(),
                 body: JSON.stringify({
@@ -988,7 +1000,7 @@
         if (!confirm('¿Eliminar este registro?')) return;
 
         try {
-            const res = await fetch(`${API_URL}/registros/${id}`, {
+            const res = await fetchAPI(`/registros/${id}`, {
                 method: 'DELETE',
                 headers: headersAuth()
             });
