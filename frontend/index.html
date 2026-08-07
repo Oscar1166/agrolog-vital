@@ -572,7 +572,7 @@
 
 <script>
     // URL de la API: detecta si está en local o en producción (Railway)
-    const RAILWAY_URL = 'https://TU-SUBDOMINIO.up.railway.app/api'; // Se actualizará al desplegar en Railway
+    const RAILWAY_URL = 'https://agrolog-vital-production.up.railway.app/api'; // Se actualizará al desplegar en Railway
     const API_URL = (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname === '')
         ? 'http://localhost:3000/api' 
         : (window.location.hostname.includes('vercel.app') ? RAILWAY_URL : '/api');
