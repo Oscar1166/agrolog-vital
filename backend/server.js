@@ -6,11 +6,11 @@ const { createClient } = require('@supabase/supabase-js');
 const app  = express();
 const PORT = process.env.PORT || 3000;
 
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pzljfghuuvaiggyphkeq.supabase.co';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB6bGpmZ2h1dXZhaWdneXBoa2VxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5ODgzMDksImV4cCI6MjEwMTU2NDMwOX0.6ikSqq8Cf6pSbqQQ8aYf_aDDb59Ys1xOwgVJ_MS56Wg';
+
 // ─── Cliente base de Supabase (solo para auth) ────────────────────────────────
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_ANON_KEY
-);
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ─── Middlewares ──────────────────────────────────────────────────────────────
 app.use(cors({ origin: '*' }));
@@ -27,8 +27,8 @@ app.get('/', (req, res) => {
 // ═════════════════════════════════════════════════════════════════════════════
 function clienteAutenticado(token) {
   return createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_ANON_KEY,
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY,
     { global: { headers: { Authorization: `Bearer ${token}` } } }
   );
 }
