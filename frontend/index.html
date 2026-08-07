@@ -259,6 +259,25 @@
     <!-- TAB 1: CAPTURA -->
     <div class="tab-content active px-3" id="tab-captura">
         <div class="main-card overflow-hidden">
+            <!-- Field: Lote (Últimos 2 usados + texto libre) -->
+            <div class="field-row flex gap-2 items-center">
+                <div class="icon-container">
+                    <svg class="h-3.5 w-3.5 text-green-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                        <path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    </svg>
+                </div>
+                <div class="flex-grow min-w-0">
+                    <div class="flex justify-between items-center mb-0.5">
+                        <label class="label-text block">LOTE DE ORIGEN</label>
+                        <div id="lotes-recientes-container" class="flex gap-1">
+                            <!-- Inyectado por JS: Chips con los 2 últimos lotes usados -->
+                        </div>
+                    </div>
+                    <input class="input-field text-left font-normal uppercase" type="text" id="input-lote" placeholder="Ej. Lote A-12" autocomplete="off">
+                </div>
+            </div>
+
             <!-- Field: Presentación -->
             <div class="field-row flex gap-2 items-center">
                 <div class="icon-container">
@@ -577,6 +596,33 @@
 
 </div>
 
+<!-- Login Modal -->
+<div id="loginModal" class="date-modal show">
+    <div class="date-modal-content">
+        <div class="date-modal-title flex items-center justify-center gap-2">
+            <svg class="h-5 w-5 text-green-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+            </svg>
+            <span>Iniciar Sesión</span>
+        </div>
+        <p class="text-[11px] text-gray-500 text-center mb-4">Ingresa con tus credenciales de usuario para sincronizar con la nube.</p>
+        <div class="space-y-3 mb-4">
+            <div>
+                <label class="label-text block text-left mb-1">CORREO ELECTRÓNICO</label>
+                <input type="email" id="login-email" class="input-field text-left" placeholder="usuario@empresa.com">
+            </div>
+            <div>
+                <label class="label-text block text-left mb-1">CONTRASEÑA</label>
+                <input type="password" id="login-password" class="input-field text-left" placeholder="••••••••">
+            </div>
+            <div id="login-error" class="text-red-500 text-xs text-center hidden"></div>
+        </div>
+        <button id="btn-login" onclick="iniciarSesion()" class="w-full bg-[#3d8c40] hover:bg-green-700 text-white font-semibold py-2.5 rounded-xl transition-colors shadow-md text-sm">
+            Ingresar al Sistema
+        </button>
+    </div>
+</div>
+
 <!-- Date Picker Modal -->
 <div id="dateModal" class="date-modal">
     <div class="date-modal-content">
@@ -595,63 +641,30 @@
 </div>
 
 <script>
+    // Configuración API Railway
+    const API_URL = "https://agrolog-vital-production.up.railway.app/api";
+
     // State management
     const state = {
-        entrada: 15900,
-        desperdicio: 30,
-        records: [
-            {
-                id: 1,
-                presentation: "Mediana Protape QV",
-                size: "Mediana",
-                docenasCanasta: 11,
-                canastasPallet: 24,
-                palletsCompletos: 6,
-                canastasParciales: 0,
-                totalDozens: 1584
-            },
-            {
-                id: 2,
-                presentation: "Small Protape OM",
-                size: "Small",
-                docenasCanasta: 16,
-                canastasPallet: 24,
-                palletsCompletos: 11,
-                canastasParciales: 6,
-                totalDozens: 4320
-            },
-            {
-                id: 3,
-                presentation: "Mediana Suelta",
-                size: "Mediana",
-                docenasCanasta: 11,
-                canastasPallet: 24,
-                palletsCompletos: 25,
-                canastasParciales: 12,
-                totalDozens: 6732
-            },
-            {
-                id: 4,
-                presentation: "Mediana Normal",
-                size: "Mediana",
-                docenasCanasta: 11,
-                canastasPallet: 24,
-                palletsCompletos: 10,
-                canastasParciales: 50,
-                totalDozens: 3190
-            }
-        ]
+        token: localStorage.getItem("agrolog_token") || null,
+        user: JSON.parse(localStorage.getItem("agrolog_user") || "null"),
+        selectedDate: hoyISO(),
+        entrada: 0,
+        desperdicio: 0,
+        records: []
     };
 
     // Initialize application
     document.addEventListener("DOMContentLoaded", function() {
-        // Set dynamic date in header
         updateHeaderDate();
 
-        // Calculate and render starting totals/records
-        updateRecordTotal();
-        renderRecords();
-        renderSummary();
+        if (state.token) {
+            document.getElementById('loginModal').classList.remove('show');
+            cargarDatosDelDia();
+            cargarLotesRecientes();
+        } else {
+            document.getElementById('loginModal').classList.add('show');
+        }
 
         // Attach event listeners for inputs
         document.getElementById('input-presentacion').addEventListener('change', handlePresentationChange);
@@ -660,24 +673,259 @@
         document.getElementById('input-pallets-completos').addEventListener('input', updateRecordTotal);
         document.getElementById('input-canastas-parciales').addEventListener('input', updateRecordTotal);
 
-        document.getElementById('input-entrada').addEventListener('input', handleSummaryInputsChange);
-        document.getElementById('input-desperdicio').addEventListener('input', handleSummaryInputsChange);
+        document.getElementById('input-entrada').addEventListener('change', guardarResumenDia);
+        document.getElementById('input-desperdicio').addEventListener('change', guardarResumenDia);
 
         document.getElementById('btn-agregar').addEventListener('click', addRecord);
     });
+
+    // ─── AUTH LOGIC ────────────────────────────────────────────────────────
+    async function iniciarSesion() {
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        const errorEl = document.getElementById('login-error');
+
+        errorEl.classList.add('hidden');
+        if (!email || !password) {
+            errorEl.innerText = "Por favor ingresa tu correo y contraseña";
+            errorEl.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API_URL}/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Error al iniciar sesión");
+
+            state.token = data.token;
+            state.user = data.usuario;
+            localStorage.setItem("agrolog_token", data.token);
+            localStorage.setItem("agrolog_user", JSON.stringify(data.usuario));
+
+            document.getElementById('loginModal').classList.remove('show');
+            cargarDatosDelDia();
+            cargarLotesRecientes();
+        } catch (err) {
+            errorEl.innerText = err.message;
+            errorEl.classList.remove('hidden');
+        }
+    }
+
+    function getAuthHeaders() {
+        return {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${state.token}`
+        };
+    }
+
+    // ─── CARGAR DATOS ──────────────────────────────────────────────────────
+    async function cargarDatosDelDia() {
+        if (!state.token) return;
+
+        try {
+            // Cargar registros
+            const resReg = await fetch(`${API_URL}/registros?fecha=${state.selectedDate}`, {
+                headers: getAuthHeaders()
+            });
+            if (resReg.ok) {
+                const dataReg = await resReg.json();
+                state.records = dataReg.map(r => ({
+                    id: r.id,
+                    lote: r.lote,
+                    presentation: r.presentacion,
+                    size: r.presentacion.includes("Small") ? "Small" : "Mediana",
+                    docenasCanasta: Number(r.docenas_por_canasta),
+                    canastasPallet: Number(r.canastas),
+                    palletsCompletos: Number(r.pallets),
+                    canastasParciales: 0,
+                    totalDozens: Number(r.total_docenas)
+                }));
+            }
+
+            // Cargar resumen
+            const resRes = await fetch(`${API_URL}/resumen?fecha=${state.selectedDate}`, {
+                headers: getAuthHeaders()
+            });
+            if (resRes.ok) {
+                const dataRes = await resRes.json();
+                state.entrada = Number(dataRes.entrada_dia) || 0;
+                state.desperdicio = Number(dataRes.desperdicio) || 0;
+                document.getElementById('input-entrada').value = state.entrada;
+                document.getElementById('input-desperdicio').value = state.desperdicio;
+            }
+
+            renderRecords();
+            renderSummary();
+        } catch (err) {
+            console.error("Error al cargar datos:", err);
+        }
+    }
+
+    async function cargarLotesRecientes() {
+        if (!state.token) return;
+        try {
+            const res = await fetch(`${API_URL}/registros/lotes-recientes`, {
+                headers: getAuthHeaders()
+            });
+            if (res.ok) {
+                const lotes = await res.json();
+                const container = document.getElementById('lotes-recientes-container');
+                container.innerHTML = '';
+                lotes.forEach(lote => {
+                    const chip = document.createElement('button');
+                    chip.className = 'text-[9px] bg-green-50 text-green-700 font-semibold px-2 py-0.5 rounded-full border border-green-200 hover:bg-green-100 transition-colors';
+                    chip.innerText = lote;
+                    chip.onclick = () => {
+                        document.getElementById('input-lote').value = lote;
+                    };
+                    container.appendChild(chip);
+                });
+            }
+        } catch (e) {
+            console.error("Error cargando lotes:", e);
+        }
+    }
+
+    async function addRecord() {
+        const loteInput = document.getElementById('input-lote');
+        const lote = loteInput.value.trim();
+        const pres = document.getElementById('input-presentacion').value;
+        const docenasCanasta = parseFloat(document.getElementById('input-docenas-canasta').value) || 0;
+        const canastasPallet = parseFloat(document.getElementById('input-canastas-pallet').value) || 0;
+        const palletsCompletos = parseFloat(document.getElementById('input-pallets-completos').value) || 0;
+        const canastasParciales = parseFloat(document.getElementById('input-canastas-parciales').value) || 0;
+
+        if (!lote) {
+            alert('Por favor ingresa o selecciona un Lote de origen.');
+            return;
+        }
+
+        const totalDocenas = (palletsCompletos * canastasPallet * docenasCanasta) + (canastasParciales * docenasCanasta);
+
+        try {
+            const res = await fetch(`${API_URL}/registros`, {
+                method: "POST",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({
+                    fecha: state.selectedDate,
+                    lote: lote.toUpperCase(),
+                    presentacion: pres,
+                    pallets: palletsCompletos,
+                    canastas: canastasPallet,
+                    docenas_por_canasta: docenasCanasta,
+                    total_docenas: totalDocenas
+                })
+            });
+
+            if (!res.ok) throw new Error("Error guardando registro en la base de datos");
+
+            // Reset campos simples
+            document.getElementById('input-pallets-completos').value = 0;
+            document.getElementById('input-canastas-parciales').value = 0;
+            updateRecordTotal();
+
+            cargarDatosDelDia();
+            cargarLotesRecientes();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function deleteRecord(id) {
+        if (!confirm('¿Seguro que deseas eliminar este registro?')) return;
+        try {
+            const res = await fetch(`${API_URL}/registros/${id}`, {
+                method: "DELETE",
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) throw new Error("Error al eliminar");
+            cargarDatosDelDia();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function guardarResumenDia() {
+        state.entrada = parseFloat(document.getElementById('input-entrada').value) || 0;
+        state.desperdicio = parseFloat(document.getElementById('input-desperdicio').value) || 0;
+
+        try {
+            await fetch(`${API_URL}/resumen`, {
+                method: "PUT",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({
+                    fecha: state.selectedDate,
+                    entrada_dia: state.entrada,
+                    desperdicio: state.desperdicio
+                })
+            });
+            renderSummary();
+        } catch (err) {
+            console.error("Error guardando resumen:", err);
+        }
+    }
 
     // Update Header Date to current Spanish date
     function updateHeaderDate() {
         try {
             const options = { weekday: 'short', day: 'numeric', month: 'short' };
-            const today = new Date();
-            let dateStr = today.toLocaleDateString('es-ES', options);
-            // clean up dot after abbreviation
+            const dateParts = state.selectedDate.split('-');
+            const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+            let dateStr = dateObj.toLocaleDateString('es-ES', options);
             dateStr = dateStr.replace(/\./g, '');
             document.getElementById('current-date').innerText = dateStr;
         } catch (e) {
-            document.getElementById('current-date').innerText = "dom 12 de jul";
+            document.getElementById('current-date').innerText = state.selectedDate;
         }
+    }
+
+    // Render list of records
+    function renderRecords() {
+        const container = document.getElementById('records-list-container');
+        const countEl = document.getElementById('records-count');
+        container.innerHTML = '';
+        countEl.innerText = `${state.records.length} registro(s)`;
+
+        if (state.records.length === 0) {
+            container.innerHTML = `<div class="text-center py-6 text-xs text-gray-400">Sin registros para esta fecha</div>`;
+            return;
+        }
+
+        state.records.forEach((record) => {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl p-2 mb-1.5 flex items-center shadow-sm border border-gray-100';
+            const iconBg = record.size === 'Small' ? 'bg-blue-50' : 'bg-green-50';
+            const iconColor = record.size === 'Small' ? 'text-blue-500' : 'text-[#3d8c40]';
+
+            card.innerHTML = `
+                <div class="${iconBg} p-1.5 rounded-lg mr-2 flex-shrink-0">
+                    <svg class="h-3.5 w-3.5 ${iconColor}" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12,2L4.5,20.29L5.21,21L12,18L18.79,21L19.5,20.29L12,2Z"></path>
+                    </svg>
+                </div>
+                <div class="flex-grow min-w-0">
+                    <div class="flex items-center gap-1">
+                        <span class="text-[9px] font-bold bg-gray-100 text-gray-600 px-1.5 py-0.2 rounded uppercase">${record.lote || 'S/L'}</span>
+                        <h3 class="text-xs font-semibold text-gray-800 truncate">${record.presentation}</h3>
+                    </div>
+                    <p class="text-[9px] text-gray-400 font-mono-numbers">${record.palletsCompletos} pallet(s) · ${record.docenasCanasta} doc/canasta</p>
+                </div>
+                <div class="text-right flex items-center gap-1.5 ml-1 flex-shrink-0">
+                    <span class="text-sm font-semibold ${iconColor} font-mono-numbers">${Math.round(record.totalDozens).toLocaleString('en-US')}</span>
+                    <button class="bg-orange-50 p-1 rounded-lg text-orange-400 hover:bg-orange-100 active:scale-95 transition-transform" onclick="deleteRecord('${record.id}')">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                        </svg>
+                    </button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
     }
 
     // Switch tab logic
